@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RecruitIQ — AI Resume Screener</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #080b12;
+            --surface: #0e1420;
+            --surface2: #141a28;
+            --border: rgba(255,255,255,0.07);
+            --accent: #00e5ff;
+            --accent2: #7c3aed;
+            --accent3: #f59e0b;
+            --text: #e2e8f0;
+            --muted: #64748b;
+            --success: #10b981;
+            --danger: #f43f5e;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 80% 50% at 10% 20%, rgba(124,58,237,0.12) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 40% at 90% 80%, rgba(0,229,255,0.08) 0%, transparent 60%),
+                radial-gradient(ellipse 40% 60% at 50% 50%, rgba(245,158,11,0.04) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+            z-index: 0;
+        }
+        nav {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 60px;
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(20px);
+            background: rgba(8,11,18,0.8);
+        }
+        .logo {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 28px;
+            letter-spacing: 3px;
+            color: var(--accent);
+            text-shadow: 0 0 30px rgba(0,229,255,0.5);
+        }
+        .logo span { color: var(--text); }
+        .nav-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--accent);
+            border: 1px solid rgba(0,229,255,0.3);
+            padding: 4px 12px;
+            border-radius: 20px;
+            background: rgba(0,229,255,0.05);
+            letter-spacing: 1px;
+        }
+        .hero {
+            position: relative;
+            z-index: 1;
+            text-align: center;
+            padding: 80px 20px 50px;
+        }
+        .hero-tag {
+            display: inline-block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: rgba(0,229,255,0.08);
+            border: 1px solid rgba(0,229,255,0.2);
+            padding: 6px 20px;
+            border-radius: 30px;
+            margin-bottom: 30px;
+            animation: fadeUp 0.6s ease both;
+        }
+        h1 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: clamp(56px, 8vw, 100px);
+            line-height: 0.9;
+            letter-spacing: 2px;
+            animation: fadeUp 0.7s 0.1s ease both;
+            background: linear-gradient(135deg, #ffffff 0%, rgba(255,255,255,0.6) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        h1 em {
+            font-style: normal;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero-sub {
+            margin-top: 20px;
+            color: var(--muted);
+            font-size: 16px;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+            animation: fadeUp 0.7s 0.2s ease both;
+        }
+        .main-wrapper {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 0 20px 80px;
+        }
+        .upload-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 48px;
+            animation: fadeUp 0.8s 0.3s ease both;
+            position: relative;
+            overflow: hidden;
+        }
+        .upload-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent);
+            opacity: 0.6;
+        }
+        .drop-zone {
+            border: 2px dashed rgba(255,255,255,0.12);
+            border-radius: 16px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255,255,255,0.02);
+            position: relative;
+            margin-bottom: 24px;
+        }
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: var(--accent);
+            background: rgba(0,229,255,0.04);
+            box-shadow: 0 0 30px rgba(0,229,255,0.1);
+        }
+        .drop-zone input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+        }
+        .drop-icon { font-size: 48px; margin-bottom: 12px; display: block; }
+        .drop-title { font-size: 18px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+        .drop-sub { font-size: 13px; color: var(--muted); }
+        .file-list { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        .file-chip {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            background: rgba(0,229,255,0.1);
+            border: 1px solid rgba(0,229,255,0.3);
+            color: var(--accent);
+            padding: 4px 12px;
+            border-radius: 20px;
+        }
+        .field-label {
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--muted);
+            font-weight: 500;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .field-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+        textarea {
+            width: 100%;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 20px;
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 15px;
+            resize: vertical;
+            min-height: 120px;
+            transition: all 0.3s;
+            outline: none;
+            margin-bottom: 28px;
+        }
+        textarea:focus {
+            border-color: rgba(0,229,255,0.4);
+            background: rgba(0,229,255,0.03);
+            box-shadow: 0 0 20px rgba(0,229,255,0.08);
+        }
+        textarea::placeholder { color: var(--muted); font-size: 14px; }
+        .btn-analyze {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(135deg, var(--accent2), #4f46e5);
+            border: none;
+            border-radius: 14px;
+            color: white;
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 22px;
+            letter-spacing: 3px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-analyze:hover { transform: translateY(-2px); box-shadow: 0 20px 40px rgba(124,58,237,0.4); }
+        .btn-analyze:active { transform: translateY(0); }
+        .results-section { margin-top: 48px; animation: fadeUp 0.6s ease both; }
+        .section-header { display: flex; align-items: center; gap: 16px; margin-bottom: 28px; }
+        .section-title { font-family: 'Bebas Neue', sans-serif; font-size: 36px; letter-spacing: 2px; color: var(--text); }
+        .section-count {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--accent);
+            background: rgba(0,229,255,0.1);
+            border: 1px solid rgba(0,229,255,0.2);
+            padding: 4px 12px;
+            border-radius: 20px;
+        }
+        .result-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 16px;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+            animation: fadeUp 0.5s ease both;
+        }
+        .result-card:hover { border-color: rgba(255,255,255,0.15); transform: translateY(-2px); box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
+        .result-card.rank-1 { border-color: rgba(245,158,11,0.3); }
+        .result-card.rank-1::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent3), transparent);
+        }
+        .card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 16px; }
+        .rank-badge {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 13px;
+            letter-spacing: 2px;
+            width: 36px; height: 36px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 10px;
+            flex-shrink: 0;
+        }
+        .rank-1 .rank-badge { background: rgba(245,158,11,0.15); color: var(--accent3); border: 1px solid rgba(245,158,11,0.3); }
+        .rank-other .rank-badge { background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid var(--border); }
+        .card-name { font-size: 15px; font-weight: 600; color: var(--text); font-family: 'JetBrains Mono', monospace; flex: 1; word-break: break-all; }
+        .score-display { text-align: right; flex-shrink: 0; }
+        .score-number { font-family: 'Bebas Neue', sans-serif; font-size: 42px; line-height: 1; color: var(--accent); }
+        .rank-1 .score-number { color: var(--accent3); }
+        .score-label { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+        .progress-track { height: 6px; background: rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden; margin-bottom: 24px; }
+        .progress-fill {
+            height: 100%;
+            border-radius: 10px;
+            background: linear-gradient(90deg, var(--accent2), var(--accent));
+        }
+        .rank-1 .progress-fill { background: linear-gradient(90deg, #d97706, var(--accent3)); }
+        .skills-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .skills-group-title {
+            font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+            font-weight: 600; margin-bottom: 10px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .skills-group-title.matched { color: var(--success); }
+        .skills-group-title.missing { color: var(--danger); }
+        .skills-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+        .skill-tag { font-size: 12px; padding: 4px 12px; border-radius: 8px; font-weight: 500; }
+        .skill-tag.matched { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.25); color: var(--success); }
+        .skill-tag.missing { background: rgba(244,63,94,0.08); border: 1px solid rgba(244,63,94,0.2); color: var(--danger); }
+        .empty-tag { font-size: 12px; color: var(--muted); font-style: italic; }
+        .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+        .stat-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 20px; text-align: center; }
+        .stat-value { font-family: 'Bebas Neue', sans-serif; font-size: 36px; color: var(--accent); line-height: 1; }
+        .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; margin-top: 4px; }
+        .chart-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 36px;
+            margin-top: 28px;
+            position: relative;
+            overflow: hidden;
+        }
+        .chart-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+            opacity: 0.5;
+        }
+        .chart-title { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 2px; margin-bottom: 8px; }
+        .chart-subtitle { font-size: 13px; color: var(--muted); margin-bottom: 28px; }
+        .loading-dot {
+            display: inline-block;
+            width: 6px; height: 6px;
+            background: white;
+            border-radius: 50%;
+            animation: pulse 1.2s infinite;
+            margin: 0 2px;
+        }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        footer {
+            position: relative; z-index: 1;
+            text-align: center; padding: 30px;
+            border-top: 1px solid var(--border);
+            color: var(--muted); font-size: 12px; letter-spacing: 1px;
+        }
+        footer strong { color: var(--accent); font-weight: 400; }
+        @media (max-width: 600px) {
+            nav { padding: 16px 20px; }
+            .upload-card { padding: 24px; }
+            .skills-grid { grid-template-columns: 1fr; }
+            .stats-row { grid-template-columns: 1fr; }
+            h1 { font-size: 48px; }
+        }
+    </style>
+</head>
+<body>
+
+<nav>
+    <div class="logo">Recruit<span>IQ</span></div>
+    <div class="nav-badge">AI · POWERED · SCREENER</div>
+</nav>
+
+<div class="hero">
+    <div class="hero-tag">✦ Intelligent Candidate Matching</div>
+    <h1>SCREEN SMARTER.<br><em>HIRE FASTER.</em></h1>
+    <p class="hero-sub">Upload multiple resumes · Enter job requirements · Get AI-ranked results instantly</p>
+</div>
+
+<div class="main-wrapper">
+
+    <div class="upload-card">
+        <form method="POST" enctype="multipart/form-data" id="analyzeForm">
+            <div class="field-label">01 — Upload Resumes</div>
+            <div class="drop-zone" id="dropZone">
+                <input type="file" name="resume" multiple accept=".pdf,.docx" required id="fileInput">
+                <span class="drop-icon">📂</span>
+                <div class="drop-title">Drop resumes here or click to browse</div>
+                <div class="drop-sub">Supports PDF & DOCX · Multiple files allowed</div>
+                <div class="file-list" id="fileList"></div>
+            </div>
+            <div class="field-label">02 — Job Description</div>
+            <textarea name="job_desc" placeholder="Paste the job description here. Include required skills like Python, SQL, Machine Learning, React, etc." required></textarea>
+            <button type="submit" class="btn-analyze" id="analyzeBtn">⚡ ANALYZE RESUMES</button>
+        </form>
+    </div>
+
+    {% if results %}
+    <div class="results-section">
+
+        <div class="stats-row">
+            <div class="stat-box">
+                <div class="stat-value">{{ results | length }}</div>
+                <div class="stat-label">Resumes Analyzed</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">{{ results[0].score }}%</div>
+                <div class="stat-label">Top Score</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">{{ (results | sum(attribute='score') / results | length) | round | int }}%</div>
+                <div class="stat-label">Average Score</div>
+            </div>
+        </div>
+
+        <div class="section-header">
+            <div class="section-title">🏆 CANDIDATE RANKING</div>
+            <div class="section-count">{{ results | length }} RESULTS</div>
+        </div>
+
+        {% for res in results %}
+        <div class="result-card {% if loop.index == 1 %}rank-1{% else %}rank-other{% endif %}" style="animation-delay: {{ loop.index * 0.1 }}s">
+            <div class="card-top">
+                <div class="rank-badge">{{ loop.index }}</div>
+                <div class="card-name">{% if loop.index == 1 %}⭐ {% endif %}{{ res.name }}</div>
+                <div class="score-display">
+                    <div class="score-number">{{ res.score }}</div>
+                    <div class="score-label">% Match</div>
+                </div>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" style="width: {{ res.score }}%"></div>
+            </div>
+            <div class="skills-grid">
+                <div class="skills-group">
+                    <div class="skills-group-title matched">✓ Matched Skills</div>
+                    <div class="skills-tags">
+                        {% for skill in res.matched %}<span class="skill-tag matched">{{ skill }}</span>
+                        {% else %}<span class="empty-tag">None found</span>{% endfor %}
+                    </div>
+                </div>
+                <div class="skills-group">
+                    <div class="skills-group-title missing">✗ Missing Skills</div>
+                    <div class="skills-tags">
+                        {% for skill in res.missing %}<span class="skill-tag missing">{{ skill }}</span>
+                        {% else %}<span class="empty-tag">All matched! 🎉</span>{% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <div class="chart-card">
+            <div class="chart-title">📊 SCORE BREAKDOWN</div>
+            <div class="chart-subtitle">Comparative analysis across all candidates</div>
+            <canvas id="myChart" height="100"></canvas>
+        </div>
+
+    </div>
+
+    <script>
+        const labels = [{% for res in results %}"{{ res.name }}",{% endfor %}];
+        const scores = [{% for res in results %}{{ res.score }},{% endfor %}];
+        const colors = scores.map((s, i) => i === 0 ? 'rgba(245,158,11,0.8)' : `rgba(0,229,255,${0.3 + (s/100)*0.5})`);
+        const borders = scores.map((s, i) => i === 0 ? 'rgba(245,158,11,1)' : 'rgba(0,229,255,0.8)');
+        new Chart(document.getElementById('myChart'), {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{ label: 'Match Score (%)', data: scores, backgroundColor: colors, borderColor: borders, borderWidth: 2, borderRadius: 8, borderSkipped: false }]
+            },
+            options: {
+                animation: { duration: 1200, easing: 'easeOutQuart' },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#0e1420', borderColor: 'rgba(0,229,255,0.3)', borderWidth: 1,
+                        titleColor: '#e2e8f0', bodyColor: '#00e5ff', padding: 12,
+                        callbacks: { label: ctx => ` ${ctx.raw}% match score` }
+                    }
+                },
+                scales: {
+                    x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 11 } } },
+                    y: { beginAtZero: true, max: 100, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 11 }, callback: v => v + '%' } }
+                }
+            }
+        });
+    </script>
+    {% endif %}
+
+</div>
+
+<footer>Built with ♥ using <strong>Flask + AI</strong> &nbsp;·&nbsp; RecruitIQ © 2025</footer>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const fileList  = document.getElementById('fileList');
+    const dropZone  = document.getElementById('dropZone');
+
+    fileInput.addEventListener('change', () => {
+        fileList.innerHTML = '';
+        [...fileInput.files].forEach(f => {
+            const chip = document.createElement('span');
+            chip.className = 'file-chip';
+            chip.textContent = f.name;
+            fileList.appendChild(chip);
+        });
+    });
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', () => dropZone.classList.remove('dragover'));
+    document.getElementById('analyzeForm').addEventListener('submit', () => {
+        const btn = document.getElementById('analyzeBtn');
+        btn.innerHTML = 'ANALYZING <span class="loading-dot"></span><span class="loading-dot" style="animation-delay:0.2s"></span><span class="loading-dot" style="animation-delay:0.4s"></span>';
+        btn.disabled = true;
+        btn.style.opacity = '0.8';
+    });
+</script>
+
+</body>
+</html>
